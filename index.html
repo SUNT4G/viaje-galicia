@@ -47,9 +47,31 @@
     .toast {
       transition: opacity 0.3s ease, transform 0.3s ease;
     }
+    .entry-overlay { background: rgba(8, 25, 43, .78); backdrop-filter: blur(8px); }
+    body.entry-locked { overflow: hidden; }
   </style>
 </head>
-<body class="text-slate-800 pb-16">
+<body class="text-slate-800 pb-16 entry-locked">
+  <!-- Elección inicial de viajero -->
+  <div id="entryModal" class="fixed inset-0 z-[100] entry-overlay flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl p-7 sm:p-8">
+      <div class="text-center mb-6">
+        <div class="text-4xl mb-3">🌊</div>
+        <p class="text-xs font-bold uppercase tracking-[.18em] text-sky-700">Rías Baixas · Galicia</p>
+        <h2 class="text-2xl font-extrabold text-slate-900 mt-2">¿Quién eres?</h2>
+        <p class="text-sm text-slate-500 mt-2">Elige tu perfil para entrar al planificador y consultar o guardar tu presupuesto.</p>
+      </div>
+      <label for="entrySelect" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Tu nombre</label>
+      <select id="entrySelect" class="w-full bg-slate-50 border border-slate-300 text-slate-900 font-semibold rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-sky-500">
+        <option value="">Cargando viajeros...</option>
+      </select>
+      <p id="entryError" class="hidden text-sm text-rose-600 mt-3"></p>
+      <button type="button" id="btnEnterPlanner" disabled class="w-full mt-5 py-3.5 rounded-xl bg-sky-700 hover:bg-sky-800 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold shadow-lg transition">
+        Entrar al planificador →
+      </button>
+      <p class="text-[11px] text-slate-400 text-center mt-4">Puedes cambiar de perfil más adelante desde la barra superior.</p>
+    </div>
+  </div>
 
   <!-- Header -->
   <header class="bg-gradient-to-r from-sky-900 via-sky-800 to-teal-800 text-white shadow-lg">
@@ -60,7 +82,7 @@
             🌊 Rías Baixas · Galicia · 10 Viajeros
           </div>
           <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Planificador de Viaje a Galicia</h1>
-          <p class="text-sky-100 text-sm mt-1">Elige tu nombre, ajusta tu presupuesto y guárdalo para que lo vea todo el grupo.</p>
+          <p class="text-sky-100 text-sm mt-1">Selecciona tu perfil, ajusta tu presupuesto y compártelo con todo el grupo.</p>
         </div>
 
         <!-- Tabs -->
@@ -112,29 +134,70 @@
           <span class="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">Obligatorio</span>
         </div>
 
+        <div id="adminPanel" class="hidden mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p class="font-bold text-amber-900">🔐 Administración de Carlo</p>
+              <p class="text-xs text-amber-800">Los cambios se aplican a las 10 personas.</p>
+            </div>
+            <button type="button" id="btnAdminLogout" class="text-xs font-semibold text-amber-900 underline">Cerrar sesión</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="text-xs font-semibold text-slate-700">Alojamiento total (€)
+              <input id="adminHouse" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs font-semibold text-slate-700">Autobús total (€)
+              <input id="adminBus" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs font-semibold text-slate-700">Avión total (€)
+              <input id="adminFlight" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" />
+            </label>
+            <label class="text-xs font-semibold text-slate-700">Traslado por persona (€)
+              <input id="adminTransfer" type="number" min="0" step="0.01" class="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm" />
+            </label>
+          </div>
+          <button type="button" id="btnSaveEssentials" class="w-full rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm py-2.5 transition">Guardar precios para todos</button>
+          <p id="adminStatus" class="text-xs text-amber-900" aria-live="polite"></p>
+        </div>
+
+        <div id="adminLoginPanel" class="hidden mb-5 rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3">
+          <div>
+            <p class="font-bold text-sky-900">🔑 Acceso de administrador</p>
+            <p class="text-xs text-sky-800 mt-1">Solo la cuenta autorizada de Carlo puede cambiar los costes esenciales.</p>
+          </div>
+          <label class="block text-xs font-semibold text-slate-700">Correo de la cuenta de Carlo
+            <input id="adminEmail" type="email" autocomplete="username" class="mt-1 w-full rounded-lg border border-sky-200 bg-white px-3 py-2 text-sm" placeholder="Correo de Supabase" />
+          </label>
+          <label class="block text-xs font-semibold text-slate-700">Contraseña
+            <input id="adminPassword" type="password" autocomplete="current-password" class="mt-1 w-full rounded-lg border border-sky-200 bg-white px-3 py-2 text-sm" placeholder="Contraseña" />
+          </label>
+          <button type="button" id="btnAdminLogin" class="w-full rounded-lg bg-sky-700 hover:bg-sky-800 text-white font-bold text-sm py-2.5 transition">Iniciar sesión como administrador</button>
+          <p id="adminLoginStatus" class="text-xs text-sky-900" aria-live="polite"></p>
+        </div>
+
         <div class="space-y-3 text-sm">
           <div class="flex items-center justify-between py-2.5 border-b border-slate-100">
             <div>
               <p class="font-semibold text-slate-800">🏡 Alojamiento (Casa en Rías Baixas)</p>
-              <p class="text-xs text-slate-500">1.788,00 € total ÷ 10 personas</p>
+              <p id="houseBreakdown" class="text-xs text-slate-500">1.788,00 € total ÷ 10 personas</p>
             </div>
-            <span class="font-bold text-slate-900">178,80 €</span>
+            <span id="housePerPerson" class="font-bold text-slate-900">178,80 €</span>
           </div>
 
           <div class="flex items-center justify-between py-2.5 border-b border-slate-100">
             <div>
               <p class="font-semibold text-slate-800">🚌 Autobús (Granada → Aeropuerto Málaga)</p>
-              <p class="text-xs text-slate-500">150,00 € total ÷ 10 personas</p>
+              <p id="busBreakdown" class="text-xs text-slate-500">150,00 € total ÷ 10 personas</p>
             </div>
-            <span class="font-bold text-slate-900">15,00 €</span>
+            <span id="busPerPerson" class="font-bold text-slate-900">15,00 €</span>
           </div>
 
           <div class="flex items-center justify-between py-2.5 border-b border-slate-100">
             <div>
               <p class="font-semibold text-slate-800">✈️ Avión (Málaga → Santiago SCQ)</p>
-              <p class="text-xs text-slate-500">1.680,00 € total ÷ 10 personas</p>
+              <p id="flightBreakdown" class="text-xs text-slate-500">1.680,00 € total ÷ 10 personas</p>
             </div>
-            <span class="font-bold text-slate-900">168,00 €</span>
+            <span id="flightPerPerson" class="font-bold text-slate-900">168,00 €</span>
           </div>
 
           <!-- Traslado / Uber -->
@@ -156,12 +219,9 @@
                   Ida y vuelta (×2)
                 </button>
               </div>
-              <div>
-                <div class="flex justify-between text-xs text-slate-600 mb-1">
-                  <span>Precio base por trayecto (por persona)</span>
-                  <span class="font-semibold"><span id="transferBaseLabel">25,50</span> €</span>
-                </div>
-                <input type="range" id="transferSlider" min="18" max="33" step="0.5" value="25.5" class="w-full" />
+              <div class="flex justify-between items-center text-xs text-slate-600">
+                <span>Precio compartido por trayecto y persona</span>
+                <span class="font-bold text-sky-800"><span id="transferBaseLabel">25,50</span> €</span>
               </div>
             </div>
           </div>
@@ -410,10 +470,17 @@
     const SUPABASE_KEY = 'sb_publishable_kcszp9YTPyZdtJQaJHeHAQ_MlfHDttz';
     const TABLE_NAME = 'presupuestos_viaje';
 
-    const FIXED_HOUSE = 178.80;
-    const FIXED_BUS = 15.00;
-    const FIXED_FLIGHT = 168.00;
     const GROUP_SIZE = 10;
+    const CONFIG_TABLE = 'configuracion_viaje';
+    const ADMIN_USER_ID = 'f2831c24-fda2-443e-bf94-3de5193cbfb7';
+    let essentialConfig = {
+      alojamiento_total: 1788,
+      autobus_total: 150,
+      avion_total: 1680,
+      traslado_persona: 25.50
+    };
+    let adminAccessToken = null;
+    let adminUserId = null;
     const RING_CIRCUMFERENCE = 2 * Math.PI * 76;
 
     const FOOD_LABELS = {
@@ -445,6 +512,18 @@
     const viewGroup = document.getElementById('viewGroup');
 
     const userSelect = document.getElementById('userSelect');
+    const entryModal = document.getElementById('entryModal');
+    const entrySelect = document.getElementById('entrySelect');
+    const entryError = document.getElementById('entryError');
+    const btnEnterPlanner = document.getElementById('btnEnterPlanner');
+    const adminPanel = document.getElementById('adminPanel');
+    const adminLoginPanel = document.getElementById('adminLoginPanel');
+    const adminHouse = document.getElementById('adminHouse');
+    const adminBus = document.getElementById('adminBus');
+    const adminFlight = document.getElementById('adminFlight');
+    const adminTransfer = document.getElementById('adminTransfer');
+    const adminStatus = document.getElementById('adminStatus');
+    const adminLoginStatus = document.getElementById('adminLoginStatus');
     const syncStatus = document.getElementById('syncStatus');
     const btnSaveDb = document.getElementById('btnSaveDb');
     const btnSaveDbBottom = document.getElementById('btnSaveDbBottom');
@@ -455,10 +534,16 @@
     const budgetSlider = document.getElementById('budgetSlider');
     const btnOneWay = document.getElementById('btnOneWay');
     const btnRoundTrip = document.getElementById('btnRoundTrip');
-    const transferSlider = document.getElementById('transferSlider');
+    const transferSlider = null;
     const transferBaseLabel = document.getElementById('transferBaseLabel');
     const transferTotalDisplay = document.getElementById('transferTotalDisplay');
     const minTotalDisplay = document.getElementById('minTotalDisplay');
+    const housePerPerson = document.getElementById('housePerPerson');
+    const busPerPerson = document.getElementById('busPerPerson');
+    const flightPerPerson = document.getElementById('flightPerPerson');
+    const houseBreakdown = document.getElementById('houseBreakdown');
+    const busBreakdown = document.getElementById('busBreakdown');
+    const flightBreakdown = document.getElementById('flightBreakdown');
 
     const foodCards = document.querySelectorAll('.option-card[data-food]');
     const foodTotalBadge = document.getElementById('foodTotalBadge');
@@ -516,9 +601,124 @@
   };
 }
 
+    async function fetchEssentialConfig() {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${CONFIG_TABLE}?select=*&id=eq.1`, {
+        headers: sbHeaders()
+      });
+      if (!res.ok) throw new Error('No se pudo leer la configuración compartida (HTTP ' + res.status + ')');
+      const rows = await res.json();
+      if (rows && rows[0]) essentialConfig = { ...essentialConfig, ...rows[0] };
+      updateEssentialDisplays();
+    }
+
+    function updateEssentialDisplays() {
+      const house = Number(essentialConfig.alojamiento_total) || 0;
+      const bus = Number(essentialConfig.autobus_total) || 0;
+      const flight = Number(essentialConfig.avion_total) || 0;
+      const transfer = Number(essentialConfig.traslado_persona) || 0;
+      housePerPerson.textContent = fmt(house / GROUP_SIZE);
+      busPerPerson.textContent = fmt(bus / GROUP_SIZE);
+      flightPerPerson.textContent = fmt(flight / GROUP_SIZE);
+      houseBreakdown.textContent = `${fmt(house)} total ÷ ${GROUP_SIZE} personas`;
+      busBreakdown.textContent = `${fmt(bus)} total ÷ ${GROUP_SIZE} personas`;
+      flightBreakdown.textContent = `${fmt(flight)} total ÷ ${GROUP_SIZE} personas`;
+      transferBaseLabel.textContent = transfer.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      transferSlider && (transferSlider.value = transfer);
+      updateTotals();
+    }
+
+    function refreshAdminVisibility() {
+      const isCarlo = currentName === 'Carlo';
+      const isAuthorized = isCarlo && adminUserId === ADMIN_USER_ID && !!adminAccessToken;
+      adminPanel.classList.toggle('hidden', !isAuthorized);
+      adminLoginPanel.classList.toggle('hidden', !isCarlo || isAuthorized);
+      if (isAuthorized) {
+        adminHouse.value = Number(essentialConfig.alojamiento_total);
+        adminBus.value = Number(essentialConfig.autobus_total);
+        adminFlight.value = Number(essentialConfig.avion_total);
+        adminTransfer.value = Number(essentialConfig.traslado_persona);
+      }
+    }
+
+    async function adminLogin() {
+      adminLoginStatus.textContent = 'Comprobando cuenta...';
+      const email = document.getElementById('adminEmail').value.trim();
+      const password = document.getElementById('adminPassword').value;
+      if (!email || !password) {
+        adminLoginStatus.textContent = 'Introduce el correo y la contraseña.';
+        return;
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: sbHeaders(),
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.msg || data.message || data.error_description || 'No se pudo iniciar sesión.');
+        if (!data.user || data.user.id !== ADMIN_USER_ID) {
+          adminAccessToken = null;
+          adminUserId = null;
+          throw new Error('Esta cuenta no está autorizada para administrar los precios.');
+        }
+        adminAccessToken = data.access_token;
+        adminUserId = data.user.id;
+        document.getElementById('adminPassword').value = '';
+        adminLoginStatus.textContent = '';
+        refreshAdminVisibility();
+        showToast('Sesión de administrador iniciada.');
+      } catch (err) {
+        adminLoginStatus.textContent = err.message;
+      }
+    }
+
+    async function saveEssentialConfig() {
+      if (!(currentName === 'Carlo' && adminUserId === ADMIN_USER_ID && adminAccessToken)) {
+        showToast('No tienes permiso para cambiar los precios.');
+        return;
+      }
+      const payload = {
+        alojamiento_total: Math.max(0, Number(adminHouse.value) || 0),
+        autobus_total: Math.max(0, Number(adminBus.value) || 0),
+        avion_total: Math.max(0, Number(adminFlight.value) || 0),
+        traslado_persona: Math.max(0, Number(adminTransfer.value) || 0),
+        actualizado_en: new Date().toISOString()
+      };
+      adminStatus.textContent = 'Guardando precios...';
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${CONFIG_TABLE}?id=eq.1`, {
+          method: 'PATCH',
+          headers: {
+            ...sbHeaders({ 'Prefer': 'return=representation' }),
+            'Authorization': `Bearer ${adminAccessToken}`
+          },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => []);
+        if (!res.ok) throw new Error(data.message || data.details || 'Error HTTP ' + res.status);
+        if (!data || !data.length) throw new Error('No se actualizó ninguna fila. Comprueba las políticas de Supabase.');
+        essentialConfig = { ...essentialConfig, ...data[0] };
+        updateEssentialDisplays();
+        refreshAdminVisibility();
+        adminStatus.textContent = 'Precios actualizados para todo el grupo.';
+        showToast('✅ Precios esenciales actualizados.');
+      } catch (err) {
+        adminStatus.textContent = 'No se pudo guardar: ' + err.message;
+      }
+    }
+
+    function adminLogout() {
+      adminAccessToken = null;
+      adminUserId = null;
+      adminPanel.classList.add('hidden');
+      refreshAdminVisibility();
+      showToast('Sesión de administrador cerrada.');
+    }
+
     async function fetchAllTravelers() {
       setSyncStatus('Cargando...', true);
       try {
+        await fetchEssentialConfig();
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE_NAME}?select=*&order=nombre.asc`, {
           headers: sbHeaders()
         });
@@ -532,6 +732,8 @@
       } catch (err) {
         console.error(err);
         setSyncStatus('Sin conexión a BD', false);
+        entryError.textContent = 'No se pudieron cargar los datos. Comprueba las tablas y políticas de Supabase y recarga la página.';
+        entryError.classList.remove('hidden');
         showToast('No se pudo conectar con Supabase. Revisa la tabla o políticas RLS.');
       }
     }
@@ -539,13 +741,16 @@
     function populateUserSelect() {
       if (allTravelers.length === 0) return;
       const previous = currentName;
-      userSelect.innerHTML = allTravelers.map(row =>
+      const options = allTravelers.map(row =>
         `<option value="${escapeHtml(row.nombre)}">${escapeHtml(row.nombre)}</option>`
       ).join('');
-
+      userSelect.innerHTML = options;
+      entrySelect.innerHTML = '<option value="">Selecciona tu nombre...</option>' + options;
       const exists = allTravelers.some(r => r.nombre === previous);
       currentName = exists ? previous : allTravelers[0].nombre;
       userSelect.value = currentName;
+      entrySelect.value = '';
+      btnEnterPlanner.disabled = true;
     }
 
     function loadTravelerIntoState(name) {
@@ -553,7 +758,7 @@
       if (!row) return;
       state.budget = Number(row.presupuesto_limite) || 650;
       state.isRoundTrip = Boolean(row.is_round_trip);
-      state.transferBase = Number(row.transfer_base) || 25.5;
+      state.transferBase = Number(essentialConfig.traslado_persona) || 25.5;
       state.foodOption = row.food_option || 'none';
       state.foodPrices = (row.food_prices && typeof row.food_prices === 'object')
         ? {
@@ -564,6 +769,7 @@
         : { opt1: 67.5, opt2: 150, opt3: 315 };
       state.extras = Array.isArray(row.extras) ? row.extras : [];
       syncControlsFromState();
+      refreshAdminVisibility();
     }
 
     async function saveCurrentTraveler() {
@@ -572,7 +778,7 @@
         nombre: currentName,
         presupuesto_limite: state.budget,
         is_round_trip: state.isRoundTrip,
-        transfer_base: state.transferBase,
+        transfer_base: Number(essentialConfig.traslado_persona),
         food_option: state.foodOption,
         food_prices: state.foodPrices,
         extras: state.extras,
@@ -608,7 +814,7 @@
     function syncControlsFromState() {
       budgetInput.value = state.budget;
       budgetSlider.value = Math.min(Math.max(state.budget, 400), 1500);
-      transferSlider.value = state.transferBase;
+      state.transferBase = Number(essentialConfig.traslado_persona) || 25.5;
 
       sliderOpt1.value = state.foodPrices.opt1;
       sliderOpt2.value = state.foodPrices.opt2;
@@ -697,8 +903,8 @@
     }
 
     function getTotals() {
-      const transferCost = state.transferBase * (state.isRoundTrip ? 2 : 1);
-      const minTotal = FIXED_HOUSE + FIXED_BUS + FIXED_FLIGHT + transferCost;
+      const transferCost = Number(essentialConfig.traslado_persona || 0) * (state.isRoundTrip ? 2 : 1);
+      const minTotal = (Number(essentialConfig.alojamiento_total || 0) + Number(essentialConfig.autobus_total || 0) + Number(essentialConfig.avion_total || 0)) / GROUP_SIZE + transferCost;
       const foodTotal = state.foodOption === 'none' ? 0 : (state.foodPrices[state.foodOption] || 0);
       const extrasTotal = (state.extras || []).reduce((acc, item) => item.enabled ? acc + (parseFloat(item.amount) || 0) : acc, 0);
       const grandTotal = minTotal + foodTotal + extrasTotal;
@@ -708,7 +914,7 @@
     function updateTotals() {
       const { transferCost, minTotal, foodTotal, extrasTotal, grandTotal } = getTotals();
 
-      transferBaseLabel.textContent = state.transferBase.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      transferBaseLabel.textContent = Number(essentialConfig.traslado_persona || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       transferTotalDisplay.textContent = fmt(transferCost);
       minTotalDisplay.textContent = fmt(minTotal);
       foodTotalBadge.textContent = fmt(foodTotal);
@@ -830,8 +1036,31 @@
     userSelect.addEventListener('change', (e) => {
       currentName = e.target.value;
       loadTravelerIntoState(currentName);
+      refreshAdminVisibility();
       showToast(`Cargado: ${currentName}`);
     });
+
+    entrySelect.addEventListener('change', () => {
+      btnEnterPlanner.disabled = !entrySelect.value;
+      entryError.classList.add('hidden');
+    });
+    btnEnterPlanner.addEventListener('click', () => {
+      if (!entrySelect.value) {
+        entryError.textContent = 'Selecciona tu nombre para continuar.';
+        entryError.classList.remove('hidden');
+        return;
+      }
+      currentName = entrySelect.value;
+      userSelect.value = currentName;
+      loadTravelerIntoState(currentName);
+      entryModal.classList.add('hidden');
+      document.body.classList.remove('entry-locked');
+      refreshAdminVisibility();
+    });
+
+    document.getElementById('btnAdminLogin').addEventListener('click', adminLogin);
+    document.getElementById('btnSaveEssentials').addEventListener('click', saveEssentialConfig);
+    document.getElementById('btnAdminLogout').addEventListener('click', adminLogout);
 
     btnSaveDb.addEventListener('click', saveCurrentTraveler);
     btnSaveDbBottom.addEventListener('click', saveCurrentTraveler);
@@ -847,10 +1076,6 @@
       budgetSlider.addEventListener(evt, (e) => {
         state.budget = parseFloat(e.target.value) || 0;
         budgetInput.value = state.budget;
-        updateTotals();
-      });
-      transferSlider.addEventListener(evt, (e) => {
-        state.transferBase = parseFloat(e.target.value) || 18;
         updateTotals();
       });
     });
@@ -946,7 +1171,12 @@
 
     // Inicializar
     syncControlsFromState();
-    fetchAllTravelers();
+    fetchAllTravelers().catch(err => {
+      console.error(err);
+      entrySelect.innerHTML = '<option value="">No se pudieron cargar los perfiles</option>';
+      entryError.textContent = 'No se pudieron cargar los nombres. Comprueba la conexión e inténtalo de nuevo.';
+      entryError.classList.remove('hidden');
+    });
   </script>
 </body>
 </html>
