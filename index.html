@@ -200,6 +200,18 @@
             <span id="flightPerPerson" class="font-bold text-slate-900">168,00 €</span>
           </div>
 
+          <div class="rounded-xl border border-violet-100 bg-violet-50/70 p-3.5 space-y-2">
+            <div>
+              <p class="font-semibold text-slate-800">🧳 ¿Compartes maleta?</p>
+              <p class="text-xs text-slate-600">Si compartes una maleta con otra persona, selecciona su nombre. A ambos se os calculará el vuelo a 121,50 € por persona.</p>
+            </div>
+            <label for="luggagePartner" class="block text-xs font-semibold text-slate-700">Compartir maleta con</label>
+            <select id="luggagePartner" class="w-full rounded-lg border border-violet-200 bg-white px-3 py-2 text-sm">
+              <option value="">No comparto maleta</option>
+            </select>
+            <p id="luggageStatus" class="text-xs text-violet-900" aria-live="polite">Sin maleta compartida.</p>
+          </div>
+
           <!-- Traslado / Uber -->
           <div class="pt-3">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
@@ -472,6 +484,7 @@
 
     const GROUP_SIZE = 10;
     const CONFIG_TABLE = 'configuracion_viaje';
+    const LUGGAGE_TABLE = 'maletas_compartidas';
     const ADMIN_USER_ID = 'f2831c24-fda2-443e-bf94-3de5193cbfb7';
     let essentialConfig = {
       alojamiento_total: 1788,
@@ -491,6 +504,7 @@
     };
 
     let allTravelers = [];
+    let luggagePairs = [];
     let currentName = 'Persona 1';
 
     let state = {
@@ -544,6 +558,8 @@
     const houseBreakdown = document.getElementById('houseBreakdown');
     const busBreakdown = document.getElementById('busBreakdown');
     const flightBreakdown = document.getElementById('flightBreakdown');
+    const luggagePartner = document.getElementById('luggagePartner');
+    const luggageStatus = document.getElementById('luggageStatus');
 
     const foodCards = document.querySelectorAll('.option-card[data-food]');
     const foodTotalBadge = document.getElementById('foodTotalBadge');
@@ -618,7 +634,7 @@
       const transfer = Number(essentialConfig.traslado_persona) || 0;
       housePerPerson.textContent = fmt(house / GROUP_SIZE);
       busPerPerson.textContent = fmt(bus / GROUP_SIZE);
-      flightPerPerson.textContent = fmt(flight / GROUP_SIZE);
+      flightPerPerson.textContent = fmt(getFlightCostFor(currentName));
       houseBreakdown.textContent = `${fmt(house)} total ÷ ${GROUP_SIZE} personas`;
       busBreakdown.textContent = `${fmt(bus)} total ÷ ${GROUP_SIZE} personas`;
       flightBreakdown.textContent = `${fmt(flight)} total ÷ ${GROUP_SIZE} personas`;
@@ -715,10 +731,65 @@
       showToast('Sesión de administrador cerrada.');
     }
 
+    function getLuggagePartner(name) {
+      const pair = luggagePairs.find(p => p.persona_a === name || p.persona_b === name);
+      return pair ? (pair.persona_a === name ? pair.persona_b : pair.persona_a) : '';
+    }
+
+    function getFlightCostFor(name) {
+      return getLuggagePartner(name) ? 121.5 : Number(essentialConfig.avion_total || 0) / GROUP_SIZE;
+    }
+
+    function refreshLuggageControl() {
+      const partner = getLuggagePartner(currentName);
+      luggagePartner.innerHTML = '<option value="">No comparto maleta</option>' + allTravelers
+        .filter(r => r.nombre !== currentName)
+        .map(r => `<option value="${escapeHtml(r.nombre)}">${escapeHtml(r.nombre)}</option>`).join('');
+      luggagePartner.value = partner;
+      luggageStatus.textContent = partner
+        ? `Maleta compartida con ${partner}. El vuelo de ambos se calcula a 121,50 € por persona.`
+        : 'Sin maleta compartida. Se aplica el precio normal del vuelo.';
+    }
+
+    async function saveLuggagePair(partnerName) {
+      const oldPairs = luggagePairs.filter(p => p.persona_a === currentName || p.persona_b === currentName || (partnerName && (p.persona_a === partnerName || p.persona_b === partnerName)));
+      try {
+        for (const pair of oldPairs) {
+          const del = await fetch(`${SUPABASE_URL}/rest/v1/${LUGGAGE_TABLE}?id=eq.${pair.id}`, { method: 'DELETE', headers: sbHeaders() });
+          if (!del.ok) throw new Error('No se pudo actualizar la pareja de maleta (HTTP ' + del.status + ')');
+        }
+        if (partnerName) {
+          const names = [currentName, partnerName].sort((a,b) => a.localeCompare(b, 'es'));
+          const res = await fetch(`${SUPABASE_URL}/rest/v1/${LUGGAGE_TABLE}`, {
+            method: 'POST', headers: sbHeaders({ 'Prefer': 'return=representation' }),
+            body: JSON.stringify({ persona_a: names[0], persona_b: names[1] })
+          });
+          if (!res.ok) throw new Error('No se pudo guardar la pareja de maleta (HTTP ' + res.status + ')');
+        }
+        await fetchLuggagePairs();
+        refreshLuggageControl();
+        updateTotals();
+        renderGroupView();
+        showToast(partnerName ? `Maleta compartida con ${partnerName}` : 'Maleta compartida eliminada');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo guardar. Comprueba que has ejecutado el SQL de maletas compartidas.');
+        await fetchLuggagePairs();
+        refreshLuggageControl();
+      }
+    }
+
+    async function fetchLuggagePairs() {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${LUGGAGE_TABLE}?select=*`, { headers: sbHeaders() });
+      if (!res.ok) throw new Error('No se pudieron cargar las maletas compartidas (HTTP ' + res.status + ')');
+      luggagePairs = await res.json();
+    }
+
     async function fetchAllTravelers() {
       setSyncStatus('Cargando...', true);
       try {
         await fetchEssentialConfig();
+        await fetchLuggagePairs();
         const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE_NAME}?select=*&order=nombre.asc`, {
           headers: sbHeaders()
         });
@@ -768,6 +839,7 @@
           }
         : { opt1: 67.5, opt2: 150, opt3: 315 };
       state.extras = Array.isArray(row.extras) ? row.extras : [];
+      refreshLuggageControl();
       syncControlsFromState();
       refreshAdminVisibility();
     }
@@ -904,7 +976,8 @@
 
     function getTotals() {
       const transferCost = Number(essentialConfig.traslado_persona || 0) * (state.isRoundTrip ? 2 : 1);
-      const minTotal = (Number(essentialConfig.alojamiento_total || 0) + Number(essentialConfig.autobus_total || 0) + Number(essentialConfig.avion_total || 0)) / GROUP_SIZE + transferCost;
+      const sharedBase = (Number(essentialConfig.alojamiento_total || 0) + Number(essentialConfig.autobus_total || 0)) / GROUP_SIZE;
+      const minTotal = sharedBase + getFlightCostFor(currentName) + transferCost;
       const foodTotal = state.foodOption === 'none' ? 0 : (state.foodPrices[state.foodOption] || 0);
       const extrasTotal = (state.extras || []).reduce((acc, item) => item.enabled ? acc + (parseFloat(item.amount) || 0) : acc, 0);
       const grandTotal = minTotal + foodTotal + extrasTotal;
@@ -914,6 +987,7 @@
     function updateTotals() {
       const { transferCost, minTotal, foodTotal, extrasTotal, grandTotal } = getTotals();
 
+      flightPerPerson.textContent = fmt(getFlightCostFor(currentName));
       transferBaseLabel.textContent = Number(essentialConfig.traslado_persona || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       transferTotalDisplay.textContent = fmt(transferCost);
       minTotalDisplay.textContent = fmt(minTotal);
@@ -959,7 +1033,14 @@
       }
 
       const avgBudget = allTravelers.reduce((a, r) => a + Number(r.presupuesto_limite || 0), 0) / allTravelers.length;
-      const avgSpend = allTravelers.reduce((a, r) => a + Number(r.total_por_persona || 0), 0) / allTravelers.length;
+      const avgSpend = allTravelers.reduce((a, r) => {
+        const pair = getLuggagePartner(r.nombre);
+        const food = r.food_option && r.food_option !== 'none' ? Number((r.food_prices || {})[r.food_option] || 0) : 0;
+        const extras = (Array.isArray(r.extras) ? r.extras : []).reduce((sum, x) => x.enabled ? sum + (Number(x.amount) || 0) : sum, 0);
+        const transfer = Number(essentialConfig.traslado_persona || 0) * (r.is_round_trip ? 2 : 1);
+        const flight = pair ? 121.5 : Number(essentialConfig.avion_total || 0) / GROUP_SIZE;
+        return a + (Number(essentialConfig.alojamiento_total || 0) + Number(essentialConfig.autobus_total || 0)) / GROUP_SIZE + flight + transfer + food + extras;
+      }, 0) / allTravelers.length;
       kpiAvgBudget.textContent = fmt(avgBudget);
       kpiAvgSpend.textContent = fmt(avgSpend);
 
@@ -973,7 +1054,12 @@
 
       groupCardsGrid.innerHTML = allTravelers.map(r => {
         const lim = Number(r.presupuesto_limite || 0);
-        const tot = Number(r.total_por_persona || 0);
+        const pair = getLuggagePartner(r.nombre);
+        const foodPrice = r.food_option && r.food_option !== 'none' ? Number((r.food_prices || {})[r.food_option] || 0) : 0;
+        const extrasPrice = (Array.isArray(r.extras) ? r.extras : []).reduce((sum, x) => x.enabled ? sum + (Number(x.amount) || 0) : sum, 0);
+        const transferPrice = Number(essentialConfig.traslado_persona || 0) * (r.is_round_trip ? 2 : 1);
+        const flightPrice = pair ? 121.5 : Number(essentialConfig.avion_total || 0) / GROUP_SIZE;
+        const tot = (Number(essentialConfig.alojamiento_total || 0) + Number(essentialConfig.autobus_total || 0)) / GROUP_SIZE + flightPrice + transferPrice + foodPrice + extrasPrice;
         const rem = lim - tot;
         const pct = lim > 0 ? Math.min(Math.round((tot / lim) * 100), 100) : 100;
         const barColor = rem < 0 ? 'bg-rose-500' : (rem < lim * 0.15 ? 'bg-amber-500' : 'bg-sky-600');
@@ -1168,6 +1254,8 @@
         showToast('No se pudo copiar automáticamente');
       }
     });
+
+    luggagePartner.addEventListener('change', (e) => saveLuggagePair(e.target.value));
 
     // Inicializar
     syncControlsFromState();
