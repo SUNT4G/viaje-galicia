@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planificador Viaje a Galicia · 10 Personas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 45%, #f8fafc 100%);
+      min-height: 100vh;
+    }
+    .glass {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(186, 230, 253, 0.7);
+    }
+    input[type="range"] {
+      accent-color: #0284c7;
+      touch-action: pan-y;
+      min-height: 28px;
+      cursor: pointer;
+    }
+    button, .option-card, select {
+      touch-action: manipulation;
+    }
+    .ring-transition {
+      transition: stroke-dashoffset 0.45s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.35s ease;
+    }
+    .option-card {
+      transition: all 0.2s ease;
+    }
+    .option-card:hover {
+      border-color: #38bdf8;
+    }
+    .option-card.selected {
+      border-color: #0284c7;
+      background-color: #f0f9ff;
+      box-shadow: 0 4px 14px -4px rgba(2, 132, 199, 0.22);
+    }
+    .tab-btn.active {
+      background-color: #ffffff;
+      color: #0c4a6e;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+    .toast {
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-sky-900 via-sky-800 to-teal-800 text-white shadow-lg">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider bg-white/15 px-3 py-1 rounded-full mb-2">
+            🌊 Rías Baixas · Galicia · 10 Viajeros
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Planificador de Viaje a Galicia</h1>
+          <p class="text-sky-100 text-sm mt-1">Elige tu nombre, ajusta tu presupuesto y guárdalo para que lo vea todo el grupo.</p>
+        </div>
+
+        <!-- Tabs -->
+        <div class="inline-flex bg-black/20 p-1 rounded-xl self-start md:self-center">
+          <button type="button" id="tabSim" class="tab-btn active px-4 py-2 text-sm font-bold rounded-lg transition text-white">
+            🧮 Mi simulación
+          </button>
+          <button type="button" id="tabGroup" class="tab-btn px-4 py-2 text-sm font-bold rounded-lg transition text-sky-100 hover:text-white">
+            👥 Grupo (10)
+          </button>
+        </div>
+      </div>
+
+      <!-- User selector & sync bar -->
+      <div class="bg-white/10 border border-white/15 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <label for="userSelect" class="text-xs font-bold uppercase tracking-wider text-sky-100">Soy:</label>
+          <select id="userSelect" class="bg-white text-slate-900 font-bold text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-sky-300 min-w-[160px]">
+            <option value="Persona 1">Persona 1</option>
+          </select>
+          <span id="syncStatus" class="text-xs text-sky-100 bg-white/10 px-2.5 py-1 rounded-full">Cargando datos...</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btnSaveDb" class="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold px-4 py-2 rounded-lg shadow transition">
+            <span>💾</span> Guardar mi presupuesto
+          </button>
+          <button type="button" id="btnCopySummary" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-sm font-semibold px-3.5 py-2 rounded-lg border border-white/20 transition">
+            <span>📋</span> Copiar
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- VIEW 1: MI SIMULACIÓN -->
+  <main id="viewSim" class="max-w-6xl mx-auto px-4 sm:px-6 mt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column -->
+    <div class="lg:col-span-7 space-y-6">
+
+      <!-- 1. Gastos Mínimos y Esenciales -->
+      <section class="glass rounded-2xl p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">1. Costes Mínimos y Esenciales</h2>
+            <p class="text-xs text-slate-500">Estos gastos son fijos y no se pueden desmarcar.</p>
+          </div>
+          <span class="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full">Obligatorio</span>
+        </div>
+
+        <div class="space-y-3 text-sm">
+          <div class="flex items-center justify-between py-2.5 border-b border-slate-100">
+            <div>
+              <p class="font-semibold text-slate-800">🏡 Alojamiento (Casa en Rías Baixas)</p>
+              <p class="text-xs text-slate-500">1.788,00 € total ÷ 10 personas</p>
+            </div>
+            <span class="font-bold text-slate-900">178,80 €</span>
+          </div>
+
+          <div class="flex items-center justify-between py-2.5 border-b border-slate-100">
+            <div>
+              <p class="font-semibold text-slate-800">🚌 Autobús (Granada → Aeropuerto Málaga)</p>
+              <p class="text-xs text-slate-500">150,00 € total ÷ 10 personas</p>
+            </div>
+            <span class="font-bold text-slate-900">15,00 €</span>
+          </div>
+
+          <div class="flex items-center justify-between py-2.5 border-b border-slate-100">
+            <div>
+              <p class="font-semibold text-slate-800">✈️ Avión (Málaga → Santiago SCQ)</p>
+              <p class="text-xs text-slate-500">1.680,00 € total ÷ 10 personas</p>
+            </div>
+            <span class="font-bold text-slate-900">168,00 €</span>
+          </div>
+
+          <!-- Traslado / Uber -->
+          <div class="pt-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+              <div>
+                <p class="font-semibold text-slate-800">🚕 Traslado (Santiago SCQ → Casa Rías Baixas)</p>
+                <p class="text-xs text-slate-500">Estimación por trayecto para 10 pers. (18 € – 33 € / pers.)</p>
+              </div>
+              <span id="transferTotalDisplay" class="font-bold text-sky-700 text-base">25,50 €</span>
+            </div>
+
+            <div class="bg-sky-50/70 border border-sky-100 rounded-xl p-3.5 space-y-3">
+              <div class="flex items-center gap-2">
+                <button type="button" id="btnOneWay" class="flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition bg-sky-600 text-white shadow-sm">
+                  Solo ida (×1)
+                </button>
+                <button type="button" id="btnRoundTrip" class="flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50">
+                  Ida y vuelta (×2)
+                </button>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs text-slate-600 mb-1">
+                  <span>Precio base por trayecto (por persona)</span>
+                  <span class="font-semibold"><span id="transferBaseLabel">25,50</span> €</span>
+                </div>
+                <input type="range" id="transferSlider" min="18" max="33" step="0.5" value="25.5" class="w-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-slate-200 flex items-center justify-between">
+          <span class="text-sm font-semibold text-slate-700">Subtotal Mínimo (por persona)</span>
+          <span id="minTotalDisplay" class="text-lg font-extrabold text-slate-900">387,30 €</span>
+        </div>
+      </section>
+
+      <!-- 2. Comida (1 Semana) -->
+      <section class="glass rounded-2xl p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">2. Comida (1 Semana)</h2>
+            <p class="text-xs text-slate-500">Elige una modalidad para calcular el gasto por persona.</p>
+          </div>
+          <span id="foodTotalBadge" class="text-xs font-bold bg-sky-100 text-sky-800 px-3 py-1 rounded-full">0,00 €</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-3" id="foodOptionsContainer">
+          <!-- Ninguna -->
+          <div class="option-card selected border-2 border-slate-200 rounded-xl p-3.5 cursor-pointer" data-food="none">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <input type="radio" name="foodOption" value="none" checked class="w-4 h-4 accent-sky-600" />
+                <span class="font-bold text-sm text-slate-800">Ninguna por ahora</span>
+              </div>
+              <span class="text-sm font-bold text-slate-600">0,00 €</span>
+            </div>
+          </div>
+
+          <!-- Opción 1 -->
+          <div class="option-card border-2 border-slate-200 rounded-xl p-4 cursor-pointer" data-food="opt1">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <input type="radio" name="foodOption" value="opt1" class="w-4 h-4 mt-0.5 accent-sky-600" />
+                <div>
+                  <p class="font-bold text-sm text-slate-900">Opción 1: Meal prep intensivo</p>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    meal prep intensivo, todo se compra de una y no se come fuera ni una sola vez todo son tappers y papel albal qur se compra alli tmb,
+                  </p>
+                </div>
+              </div>
+              <span class="text-xs font-bold whitespace-nowrap bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">55 € – 80 €</span>
+            </div>
+            <div class="mt-3 pl-6 hidden food-slider-wrap" data-for="opt1">
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Ajustar estimación por persona:</span>
+                <span class="font-bold text-sky-700"><span id="valOpt1">67,50</span> €</span>
+              </div>
+              <input type="range" id="sliderOpt1" min="55" max="80" step="0.5" value="67.5" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Opción 2 -->
+          <div class="option-card border-2 border-slate-200 rounded-xl p-4 cursor-pointer" data-food="opt2">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <input type="radio" name="foodOption" value="opt2" class="w-4 h-4 mt-0.5 accent-sky-600" />
+                <div>
+                  <p class="font-bold text-sm text-slate-900">Opción 2: Mixto (3 comidas/cenas fuera)</p>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    de los 5-7 dias que estamos alli comemos fuera para cenar o comer 3 dias y el resto en la casa con la comida del super
+                  </p>
+                </div>
+              </div>
+              <span class="text-xs font-bold whitespace-nowrap bg-amber-50 text-amber-700 px-2.5 py-1 rounded-lg">115 € – 185 €</span>
+            </div>
+            <div class="mt-3 pl-6 hidden food-slider-wrap" data-for="opt2">
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Ajustar estimación por persona:</span>
+                <span class="font-bold text-sky-700"><span id="valOpt2">150,00</span> €</span>
+              </div>
+              <input type="range" id="sliderOpt2" min="115" max="185" step="1" value="150" class="w-full" />
+            </div>
+          </div>
+
+          <!-- Opción 3 -->
+          <div class="option-card border-2 border-slate-200 rounded-xl p-4 cursor-pointer" data-food="opt3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <input type="radio" name="foodOption" value="opt3" class="w-4 h-4 mt-0.5 accent-sky-600" />
+                <div>
+                  <p class="font-bold text-sm text-slate-900">Opción 3: Casi todo fuera</p>
+                  <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                    desayunamos algunos dias alli pero todos los dias o casi todos comemos y cenamos fuera y en el super se compra comida por si acaso solo
+                  </p>
+                </div>
+              </div>
+              <span class="text-xs font-bold whitespace-nowrap bg-rose-50 text-rose-700 px-2.5 py-1 rounded-lg">240 € – 390 €</span>
+            </div>
+            <div class="mt-3 pl-6 hidden food-slider-wrap" data-for="opt3">
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <span>Ajustar estimación por persona:</span>
+                <span class="font-bold text-sky-700"><span id="valOpt3">315,00</span> €</span>
+              </div>
+              <input type="range" id="sliderOpt3" min="240" max="390" step="1" value="315" class="w-full" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Ocio y gastos extras -->
+      <section class="glass rounded-2xl p-6 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">3. Ocio y gastos extras</h2>
+            <p class="text-xs text-slate-500">Ropa, suvenirs, compras personales o cualquier cosa que no sean actividades.</p>
+          </div>
+          <span id="extrasTotalBadge" class="text-xs font-bold bg-teal-100 text-teal-800 px-3 py-1 rounded-full">0,00 €</span>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div class="sm:col-span-6">
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Concepto</label>
+              <input type="text" id="extraNameInput" placeholder="Ej: Ropa, suvenirs, farmacia..." class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div class="sm:col-span-3">
+              <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Importe (€ / pers.)</label>
+              <input type="number" id="extraAmountInput" min="0" step="0.5" placeholder="25" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+            <div class="sm:col-span-3 flex items-end">
+              <button type="button" id="btnAddExtra" class="w-full py-2 px-3 bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold rounded-lg transition shadow-sm">
+                + Añadir
+              </button>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 mt-3">
+            <span class="text-[11px] text-slate-500 mr-1">Sugerencias rápidas:</span>
+            <button type="button" class="quick-extra text-xs bg-white border border-slate-200 hover:border-sky-400 hover:text-sky-700 px-2.5 py-1 rounded-full transition" data-name="Suvenirs" data-amount="20">🎁 Suvenirs (20 €)</button>
+            <button type="button" class="quick-extra text-xs bg-white border border-slate-200 hover:border-sky-400 hover:text-sky-700 px-2.5 py-1 rounded-full transition" data-name="Ropa / compras" data-amount="40">👕 Ropa (40 €)</button>
+            <button type="button" class="quick-extra text-xs bg-white border border-slate-200 hover:border-sky-400 hover:text-sky-700 px-2.5 py-1 rounded-full transition" data-name="Bote imprevistos" data-amount="30">🆘 Imprevistos (30 €)</button>
+          </div>
+        </div>
+
+        <div id="extrasList" class="space-y-2"></div>
+      </section>
+
+    </div>
+
+    <!-- Right Column: Sticky Ring -->
+    <div class="lg:col-span-5">
+      <div class="glass rounded-2xl p-6 shadow-md lg:sticky lg:top-6 space-y-6">
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label for="budgetInput" class="text-sm font-bold text-slate-900">Tu presupuesto límite (por persona)</label>
+            <div class="flex items-center gap-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1">
+              <input type="number" id="budgetInput" min="300" max="2000" step="10" value="650" class="w-16 text-right font-bold text-sky-700 focus:outline-none text-sm" />
+              <span class="text-sm font-bold text-slate-500">€</span>
+            </div>
+          </div>
+          <input type="range" id="budgetSlider" min="400" max="1500" step="10" value="650" class="w-full" />
+        </div>
+
+        <div class="flex flex-col items-center justify-center py-2">
+          <div class="relative w-52 h-52">
+            <svg class="w-full h-full -rotate-90" viewBox="0 0 180 180">
+              <circle cx="90" cy="90" r="76" fill="none" stroke="#e2e8f0" stroke-width="16" />
+              <circle id="budgetRing" cx="90" cy="90" r="76" fill="none" stroke="#0284c7" stroke-width="16" stroke-linecap="round"
+                      stroke-dasharray="477.52" stroke-dashoffset="190" class="ring-transition" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+              <span id="ringLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Te sobra</span>
+              <span id="ringAmount" class="text-3xl font-extrabold text-slate-900 mt-0.5">262,70 €</span>
+              <span id="ringPercent" class="text-xs font-medium text-slate-500 mt-1">60% usado</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-xl p-4 space-y-2.5 text-sm border border-slate-100">
+          <div class="flex justify-between">
+            <span class="text-slate-600">Gastos mínimos fijos</span>
+            <span id="summaryMin" class="font-semibold text-slate-900">387,30 €</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-600">Comida (1 semana)</span>
+            <span id="summaryFood" class="font-semibold text-slate-900">0,00 €</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-slate-600">Ocio y gastos extras</span>
+            <span id="summaryExtras" class="font-semibold text-slate-900">0,00 €</span>
+          </div>
+          <div class="pt-2.5 border-t border-slate-200 flex justify-between items-baseline">
+            <span class="font-bold text-slate-900">Total por persona</span>
+            <span id="summaryTotal" class="text-xl font-extrabold text-sky-700">387,30 €</span>
+          </div>
+          <div class="flex justify-between text-xs text-slate-500">
+            <span>Total estimado grupo (10 pers.)</span>
+            <span id="summaryGroupTotal" class="font-semibold text-slate-700">3.873,00 €</span>
+          </div>
+        </div>
+
+        <button type="button" id="btnSaveDbBottom" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow transition flex items-center justify-center gap-2">
+          <span>💾</span> Guardar mi presupuesto en el grupo
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- VIEW 2: GRUPO (10) -->
+  <section id="viewGroup" class="hidden max-w-6xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-900">Resumen del Grupo (10 Personas)</h2>
+        <p class="text-sm text-slate-600">Datos en tiempo real desde Supabase. Pulsa en una tarjeta para editar esa persona.</p>
+      </div>
+      <button type="button" id="btnRefreshGroup" class="self-start sm:self-auto inline-flex items-center gap-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-sm font-semibold px-4 py-2 rounded-xl shadow-sm transition">
+        <span>🔄</span> Actualizar
+      </button>
+    </div>
+
+    <!-- KPIs del grupo -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="glass rounded-2xl p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Presupuesto medio límite</p>
+        <p id="kpiAvgBudget" class="text-2xl font-extrabold text-slate-900 mt-1">-- €</p>
+      </div>
+      <div class="glass rounded-2xl p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Gasto medio elegido</p>
+        <p id="kpiAvgSpend" class="text-2xl font-extrabold text-sky-700 mt-1">-- €</p>
+      </div>
+      <div class="glass rounded-2xl p-5 shadow-sm">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Comida más votada</p>
+        <p id="kpiTopFood" class="text-lg font-extrabold text-teal-700 mt-1">--</p>
+      </div>
+    </div>
+
+    <!-- Grid de las 10 personas -->
+    <div id="groupCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <!-- Renderizado dinámicamente -->
+    </div>
+  </section>
+
+  <!-- Toast -->
+  <div id="toast" class="toast fixed bottom-5 right-5 bg-slate-900 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none translate-y-2 z-50">
+    Acción completada
+  </div>
+
+  <script>
+    // === CONFIGURACIÓN SUPABASE ===
+    const SUPABASE_URL = 'https://uopzcbweozcqntnxmxgm.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_kcszp9YTPyZdtJQaJHeHAQ_MlfHDttz';
+    const TABLE_NAME = 'presupuestos_viaje';
+
+    const FIXED_HOUSE = 178.80;
+    const FIXED_BUS = 15.00;
+    const FIXED_FLIGHT = 168.00;
+    const GROUP_SIZE = 10;
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 76;
+
+    const FOOD_LABELS = {
+      none: 'Ninguna por ahora',
+      opt1: 'Opción 1 (Meal prep)',
+      opt2: 'Opción 2 (Mixto)',
+      opt3: 'Opción 3 (Todo fuera)'
+    };
+
+    let allTravelers = [];
+    let currentName = 'Persona 1';
+
+    let state = {
+      budget: 650,
+      isRoundTrip: false,
+      transferBase: 25.5,
+      foodOption: 'none',
+      foodPrices: { opt1: 67.5, opt2: 150, opt3: 315 },
+      extras: []
+    };
+
+    const fmt = (n) => Number(n || 0).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+    const escapeHtml = (str) => String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+    // DOM
+    const tabSim = document.getElementById('tabSim');
+    const tabGroup = document.getElementById('tabGroup');
+    const viewSim = document.getElementById('viewSim');
+    const viewGroup = document.getElementById('viewGroup');
+
+    const userSelect = document.getElementById('userSelect');
+    const syncStatus = document.getElementById('syncStatus');
+    const btnSaveDb = document.getElementById('btnSaveDb');
+    const btnSaveDbBottom = document.getElementById('btnSaveDbBottom');
+    const btnCopySummary = document.getElementById('btnCopySummary');
+    const btnRefreshGroup = document.getElementById('btnRefreshGroup');
+
+    const budgetInput = document.getElementById('budgetInput');
+    const budgetSlider = document.getElementById('budgetSlider');
+    const btnOneWay = document.getElementById('btnOneWay');
+    const btnRoundTrip = document.getElementById('btnRoundTrip');
+    const transferSlider = document.getElementById('transferSlider');
+    const transferBaseLabel = document.getElementById('transferBaseLabel');
+    const transferTotalDisplay = document.getElementById('transferTotalDisplay');
+    const minTotalDisplay = document.getElementById('minTotalDisplay');
+
+    const foodCards = document.querySelectorAll('.option-card[data-food]');
+    const foodTotalBadge = document.getElementById('foodTotalBadge');
+
+    const sliderOpt1 = document.getElementById('sliderOpt1');
+    const sliderOpt2 = document.getElementById('sliderOpt2');
+    const sliderOpt3 = document.getElementById('sliderOpt3');
+    const valOpt1 = document.getElementById('valOpt1');
+    const valOpt2 = document.getElementById('valOpt2');
+    const valOpt3 = document.getElementById('valOpt3');
+
+    const extraNameInput = document.getElementById('extraNameInput');
+    const extraAmountInput = document.getElementById('extraAmountInput');
+    const btnAddExtra = document.getElementById('btnAddExtra');
+    const extrasList = document.getElementById('extrasList');
+    const extrasTotalBadge = document.getElementById('extrasTotalBadge');
+
+    const budgetRing = document.getElementById('budgetRing');
+    const ringLabel = document.getElementById('ringLabel');
+    const ringAmount = document.getElementById('ringAmount');
+    const ringPercent = document.getElementById('ringPercent');
+
+    const summaryMin = document.getElementById('summaryMin');
+    const summaryFood = document.getElementById('summaryFood');
+    const summaryExtras = document.getElementById('summaryExtras');
+    const summaryTotal = document.getElementById('summaryTotal');
+    const summaryGroupTotal = document.getElementById('summaryGroupTotal');
+
+    const groupCardsGrid = document.getElementById('groupCardsGrid');
+    const kpiAvgBudget = document.getElementById('kpiAvgBudget');
+    const kpiAvgSpend = document.getElementById('kpiAvgSpend');
+    const kpiTopFood = document.getElementById('kpiTopFood');
+
+    const toast = document.getElementById('toast');
+
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      setTimeout(() => toast.classList.add('opacity-0', 'translate-y-2'), 3000);
+    }
+
+    function setSyncStatus(text, ok = true) {
+      syncStatus.textContent = text;
+      syncStatus.className = ok
+        ? 'text-xs text-emerald-100 bg-emerald-500/30 border border-emerald-300/30 px-2.5 py-1 rounded-full'
+        : 'text-xs text-amber-100 bg-amber-500/30 border border-amber-300/30 px-2.5 py-1 rounded-full';
+    }
+
+    // === SUPABASE REST HELPERS ===
+    function sbHeaders(extra = {}) {
+      return {
+        'apikey': SUPABASE_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_KEY,
+        'Content-Type': 'application/json',
+        ...extra
+      };
+    }
+
+    async function fetchAllTravelers() {
+      setSyncStatus('Cargando...', true);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE_NAME}?select=*&order=nombre.asc`, {
+          headers: sbHeaders()
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        allTravelers = Array.isArray(data) ? data : [];
+        populateUserSelect();
+        loadTravelerIntoState(currentName);
+        renderGroupView();
+        setSyncStatus('Conectado · ' + allTravelers.length + ' personas', true);
+      } catch (err) {
+        console.error(err);
+        setSyncStatus('Sin conexión a BD', false);
+        showToast('No se pudo conectar con Supabase. Revisa la tabla o políticas RLS.');
+      }
+    }
+
+    function populateUserSelect() {
+      if (allTravelers.length === 0) return;
+      const previous = currentName;
+      userSelect.innerHTML = allTravelers.map(row =>
+        `<option value="${escapeHtml(row.nombre)}">${escapeHtml(row.nombre)}</option>`
+      ).join('');
+
+      const exists = allTravelers.some(r => r.nombre === previous);
+      currentName = exists ? previous : allTravelers[0].nombre;
+      userSelect.value = currentName;
+    }
+
+    function loadTravelerIntoState(name) {
+      const row = allTravelers.find(r => r.nombre === name);
+      if (!row) return;
+      state.budget = Number(row.presupuesto_limite) || 650;
+      state.isRoundTrip = Boolean(row.is_round_trip);
+      state.transferBase = Number(row.transfer_base) || 25.5;
+      state.foodOption = row.food_option || 'none';
+      state.foodPrices = (row.food_prices && typeof row.food_prices === 'object')
+        ? {
+            opt1: Number(row.food_prices.opt1 ?? 67.5),
+            opt2: Number(row.food_prices.opt2 ?? 150),
+            opt3: Number(row.food_prices.opt3 ?? 315)
+          }
+        : { opt1: 67.5, opt2: 150, opt3: 315 };
+      state.extras = Array.isArray(row.extras) ? row.extras : [];
+      syncControlsFromState();
+    }
+
+    async function saveCurrentTraveler() {
+      const { grandTotal } = getTotals();
+      const payload = {
+        nombre: currentName,
+        presupuesto_limite: state.budget,
+        is_round_trip: state.isRoundTrip,
+        transfer_base: state.transferBase,
+        food_option: state.foodOption,
+        food_prices: state.foodPrices,
+        extras: state.extras,
+        total_por_persona: Number(grandTotal.toFixed(2)),
+        updated_at: new Date().toISOString()
+      };
+
+      setSyncStatus('Guardando...', true);
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE_NAME}?on_conflict=nombre`, {
+          method: 'POST',
+          headers: sbHeaders({ 'Prefer': 'resolution=merge-duplicates,return=representation' }),
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const saved = await res.json();
+        if (saved && saved[0]) {
+          const idx = allTravelers.findIndex(r => r.nombre === currentName);
+          if (idx >= 0) allTravelers[idx] = saved[0];
+          else allTravelers.push(saved[0]);
+        }
+        renderGroupView();
+        setSyncStatus('Guardado (' + currentName + ')', true);
+        showToast(`✅ Presupuesto de ${currentName} guardado`);
+      } catch (err) {
+        console.error(err);
+        setSyncStatus('Error al guardar', false);
+        showToast('Error al guardar en Supabase.');
+      }
+    }
+
+    // === UI SYNC ===
+    function syncControlsFromState() {
+      budgetInput.value = state.budget;
+      budgetSlider.value = Math.min(Math.max(state.budget, 400), 1500);
+      transferSlider.value = state.transferBase;
+
+      sliderOpt1.value = state.foodPrices.opt1;
+      sliderOpt2.value = state.foodPrices.opt2;
+      sliderOpt3.value = state.foodPrices.opt3;
+      valOpt1.textContent = state.foodPrices.opt1.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      valOpt2.textContent = state.foodPrices.opt2.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      valOpt3.textContent = state.foodPrices.opt3.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      updateTripToggleUI();
+      updateFoodUI();
+      renderExtras();
+      updateTotals();
+    }
+
+    function updateTripToggleUI() {
+      if (state.isRoundTrip) {
+        btnRoundTrip.className = 'flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition bg-sky-600 text-white shadow-sm';
+        btnOneWay.className = 'flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50';
+      } else {
+        btnOneWay.className = 'flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition bg-sky-600 text-white shadow-sm';
+        btnRoundTrip.className = 'flex-1 py-2 px-3 text-xs font-semibold rounded-lg transition bg-white text-slate-700 border border-slate-200 hover:bg-slate-50';
+      }
+    }
+
+    function updateFoodUI() {
+      foodCards.forEach(card => {
+        const key = card.dataset.food;
+        const radio = card.querySelector('input[type="radio"]');
+        const sliderWrap = card.querySelector('.food-slider-wrap');
+        if (key === state.foodOption) {
+          card.classList.add('selected');
+          radio.checked = true;
+          if (sliderWrap) sliderWrap.classList.remove('hidden');
+        } else {
+          card.classList.remove('selected');
+          radio.checked = false;
+          if (sliderWrap) sliderWrap.classList.add('hidden');
+        }
+      });
+    }
+
+    function renderExtras() {
+      if (!state.extras || state.extras.length === 0) {
+        extrasList.innerHTML = `<p class="text-xs text-slate-400 text-center py-3 border border-dashed border-slate-200 rounded-xl">Aún no has añadido gastos extras.</p>`;
+        return;
+      }
+
+      extrasList.innerHTML = state.extras.map((item) => `
+        <div class="flex items-center justify-between gap-2 bg-white border ${item.enabled ? 'border-teal-300' : 'border-slate-200 opacity-70'} rounded-xl px-3.5 py-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <input type="checkbox" ${item.enabled ? 'checked' : ''} data-toggle-id="${item.id}" class="w-4 h-4 accent-teal-600 cursor-pointer" />
+            <span class="text-sm font-medium text-slate-800 truncate ${item.enabled ? '' : 'line-through'}">${escapeHtml(item.name)}</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <input type="number" min="0" step="0.5" value="${item.amount}" data-amount-id="${item.id}" class="w-20 text-right text-sm font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <span class="text-xs text-slate-500 font-semibold">€</span>
+            <button type="button" data-remove-id="${item.id}" class="text-slate-400 hover:text-rose-600 p-1 rounded-lg transition" title="Eliminar">✕</button>
+          </div>
+        </div>
+      `).join('');
+
+      extrasList.querySelectorAll('input[data-toggle-id]').forEach(cb => {
+        cb.addEventListener('change', (e) => {
+          const found = state.extras.find(x => x.id === e.target.dataset.toggleId);
+          if (found) found.enabled = e.target.checked;
+          renderExtras();
+          updateTotals();
+        });
+      });
+
+      extrasList.querySelectorAll('input[data-amount-id]').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          const found = state.extras.find(x => x.id === e.target.dataset.amountId);
+          if (found) found.amount = Math.max(0, parseFloat(e.target.value) || 0);
+          updateTotals();
+        });
+      });
+
+      extrasList.querySelectorAll('button[data-remove-id]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          state.extras = state.extras.filter(x => x.id !== e.target.dataset.removeId);
+          renderExtras();
+          updateTotals();
+        });
+      });
+    }
+
+    function getTotals() {
+      const transferCost = state.transferBase * (state.isRoundTrip ? 2 : 1);
+      const minTotal = FIXED_HOUSE + FIXED_BUS + FIXED_FLIGHT + transferCost;
+      const foodTotal = state.foodOption === 'none' ? 0 : (state.foodPrices[state.foodOption] || 0);
+      const extrasTotal = (state.extras || []).reduce((acc, item) => item.enabled ? acc + (parseFloat(item.amount) || 0) : acc, 0);
+      const grandTotal = minTotal + foodTotal + extrasTotal;
+      return { transferCost, minTotal, foodTotal, extrasTotal, grandTotal };
+    }
+
+    function updateTotals() {
+      const { transferCost, minTotal, foodTotal, extrasTotal, grandTotal } = getTotals();
+
+      transferBaseLabel.textContent = state.transferBase.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      transferTotalDisplay.textContent = fmt(transferCost);
+      minTotalDisplay.textContent = fmt(minTotal);
+      foodTotalBadge.textContent = fmt(foodTotal);
+      extrasTotalBadge.textContent = fmt(extrasTotal);
+
+      summaryMin.textContent = fmt(minTotal);
+      summaryFood.textContent = fmt(foodTotal);
+      summaryExtras.textContent = fmt(extrasTotal);
+      summaryTotal.textContent = fmt(grandTotal);
+      summaryGroupTotal.textContent = fmt(grandTotal * GROUP_SIZE);
+
+      const remaining = state.budget - grandTotal;
+      const ratio = state.budget > 0 ? Math.min(grandTotal / state.budget, 1) : 1;
+      budgetRing.style.strokeDashoffset = RING_CIRCUMFERENCE * (1 - ratio);
+      ringPercent.textContent = `${state.budget > 0 ? Math.round((grandTotal / state.budget) * 100) : 0}% usado`;
+
+      if (remaining < 0) {
+        budgetRing.style.stroke = '#e11d48';
+        ringLabel.textContent = 'Te pasas por';
+        ringLabel.className = 'text-xs font-semibold uppercase tracking-wider text-rose-600';
+        ringAmount.textContent = fmt(Math.abs(remaining));
+        ringAmount.className = 'text-3xl font-extrabold text-rose-600 mt-0.5';
+      } else if (remaining < state.budget * 0.15) {
+        budgetRing.style.stroke = '#f59e0b';
+        ringLabel.textContent = 'Te sobra';
+        ringLabel.className = 'text-xs font-semibold uppercase tracking-wider text-amber-600';
+        ringAmount.textContent = fmt(remaining);
+        ringAmount.className = 'text-3xl font-extrabold text-amber-600 mt-0.5';
+      } else {
+        budgetRing.style.stroke = '#0284c7';
+        ringLabel.textContent = 'Te sobra';
+        ringLabel.className = 'text-xs font-semibold uppercase tracking-wider text-slate-500';
+        ringAmount.textContent = fmt(remaining);
+        ringAmount.className = 'text-3xl font-extrabold text-slate-900 mt-0.5';
+      }
+    }
+
+    function renderGroupView() {
+      if (!allTravelers.length) {
+        groupCardsGrid.innerHTML = `<div class="col-span-full text-center text-sm text-slate-500 py-8">No hay datos cargados todavía.</div>`;
+        return;
+      }
+
+      const avgBudget = allTravelers.reduce((a, r) => a + Number(r.presupuesto_limite || 0), 0) / allTravelers.length;
+      const avgSpend = allTravelers.reduce((a, r) => a + Number(r.total_por_persona || 0), 0) / allTravelers.length;
+      kpiAvgBudget.textContent = fmt(avgBudget);
+      kpiAvgSpend.textContent = fmt(avgSpend);
+
+      const foodCounts = {};
+      allTravelers.forEach(r => {
+        const f = r.food_option || 'none';
+        foodCounts[f] = (foodCounts[f] || 0) + 1;
+      });
+      const topFoodKey = Object.entries(foodCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || 'none';
+      kpiTopFood.textContent = `${FOOD_LABELS[topFoodKey] || topFoodKey} (${foodCounts[topFoodKey]})`;
+
+      groupCardsGrid.innerHTML = allTravelers.map(r => {
+        const lim = Number(r.presupuesto_limite || 0);
+        const tot = Number(r.total_por_persona || 0);
+        const rem = lim - tot;
+        const pct = lim > 0 ? Math.min(Math.round((tot / lim) * 100), 100) : 100;
+        const barColor = rem < 0 ? 'bg-rose-500' : (rem < lim * 0.15 ? 'bg-amber-500' : 'bg-sky-600');
+        const badgeClass = rem < 0 ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700';
+
+        return `
+          <div class="glass rounded-2xl p-4 shadow-sm hover:border-sky-400 transition cursor-pointer group-card" data-select-name="${escapeHtml(r.nombre)}">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <h3 class="font-bold text-slate-900 text-base truncate">${escapeHtml(r.nombre)}</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badgeClass}">
+                ${rem >= 0 ? 'Sobra ' + fmt(rem) : 'Se pasa ' + fmt(Math.abs(rem))}
+              </span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden mb-3">
+              <div class="${barColor} h-full rounded-full" style="width: ${pct}%"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs text-slate-600">
+              <div>Límite: <strong class="text-slate-900">${fmt(lim)}</strong></div>
+              <div class="text-right">Gasto: <strong class="text-sky-700">${fmt(tot)}</strong></div>
+              <div class="col-span-2 truncate text-slate-500">🍽️ ${FOOD_LABELS[r.food_option] || 'Ninguna'} · ${r.is_round_trip ? 'Ida y vuelta' : 'Solo ida'}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      groupCardsGrid.querySelectorAll('.group-card').forEach(card => {
+        card.addEventListener('click', () => {
+          currentName = card.dataset.selectName;
+          userSelect.value = currentName;
+          loadTravelerIntoState(currentName);
+          switchTab('sim');
+          showToast(`Editando a ${currentName}`);
+        });
+      });
+    }
+
+    function switchTab(tab) {
+      if (tab === 'group') {
+        tabGroup.classList.add('active', 'text-sky-900');
+        tabGroup.classList.remove('text-sky-100');
+        tabSim.classList.remove('active', 'text-sky-900');
+        tabSim.classList.add('text-sky-100');
+        viewSim.classList.add('hidden');
+        viewGroup.classList.remove('hidden');
+        renderGroupView();
+      } else {
+        tabSim.classList.add('active', 'text-sky-900');
+        tabSim.classList.remove('text-sky-100');
+        tabGroup.classList.remove('active', 'text-sky-900');
+        tabGroup.classList.add('text-sky-100');
+        viewGroup.classList.add('hidden');
+        viewSim.classList.remove('hidden');
+      }
+    }
+
+    // === EVENTOS ===
+    tabSim.addEventListener('click', () => switchTab('sim'));
+    tabGroup.addEventListener('click', () => switchTab('group'));
+
+    userSelect.addEventListener('change', (e) => {
+      currentName = e.target.value;
+      loadTravelerIntoState(currentName);
+      showToast(`Cargado: ${currentName}`);
+    });
+
+    btnSaveDb.addEventListener('click', saveCurrentTraveler);
+    btnSaveDbBottom.addEventListener('click', saveCurrentTraveler);
+    btnRefreshGroup.addEventListener('click', fetchAllTravelers);
+
+    budgetInput.addEventListener('input', (e) => {
+      state.budget = Math.max(0, parseFloat(e.target.value) || 0);
+      budgetSlider.value = Math.min(Math.max(state.budget, 400), 1500);
+      updateTotals();
+    });
+
+    ['input', 'change'].forEach(evt => {
+      budgetSlider.addEventListener(evt, (e) => {
+        state.budget = parseFloat(e.target.value) || 0;
+        budgetInput.value = state.budget;
+        updateTotals();
+      });
+      transferSlider.addEventListener(evt, (e) => {
+        state.transferBase = parseFloat(e.target.value) || 18;
+        updateTotals();
+      });
+    });
+
+    btnOneWay.addEventListener('click', () => {
+      state.isRoundTrip = false;
+      updateTripToggleUI();
+      updateTotals();
+    });
+
+    btnRoundTrip.addEventListener('click', () => {
+      state.isRoundTrip = true;
+      updateTripToggleUI();
+      updateTotals();
+    });
+
+    foodCards.forEach(card => {
+      card.addEventListener('click', (e) => {
+        if (e.target.tagName === 'INPUT' && e.target.type === 'range') return;
+        state.foodOption = card.dataset.food;
+        updateFoodUI();
+        updateTotals();
+      });
+    });
+
+    [
+      { el: sliderOpt1, key: 'opt1', label: valOpt1 },
+      { el: sliderOpt2, key: 'opt2', label: valOpt2 },
+      { el: sliderOpt3, key: 'opt3', label: valOpt3 }
+    ].forEach(({ el, key, label }) => {
+      ['input', 'change'].forEach(evt => {
+        el.addEventListener(evt, (e) => {
+          const val = parseFloat(e.target.value) || 0;
+          state.foodPrices[key] = val;
+          label.textContent = val.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          updateTotals();
+        });
+      });
+    });
+
+    function addExtraItem(name, amount) {
+      const cleanName = name.trim();
+      const cleanAmount = parseFloat(amount);
+      if (!cleanName || isNaN(cleanAmount) || cleanAmount < 0) {
+        showToast('Introduce un concepto y un importe válido.');
+        return;
+      }
+      state.extras.push({
+        id: 'ext_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: cleanName,
+        amount: cleanAmount,
+        enabled: true
+      });
+      extraNameInput.value = '';
+      extraAmountInput.value = '';
+      renderExtras();
+      updateTotals();
+    }
+
+    btnAddExtra.addEventListener('click', () => addExtraItem(extraNameInput.value, extraAmountInput.value));
+    extraAmountInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addExtraItem(extraNameInput.value, extraAmountInput.value);
+    });
+
+    document.querySelectorAll('.quick-extra').forEach(btn => {
+      btn.addEventListener('click', () => addExtraItem(btn.dataset.name, btn.dataset.amount));
+    });
+
+    btnCopySummary.addEventListener('click', async () => {
+      const { transferCost, minTotal, foodTotal, extrasTotal, grandTotal } = getTotals();
+      const enabledExtras = (state.extras || []).filter(x => x.enabled);
+      const extrasLines = enabledExtras.length
+        ? enabledExtras.map(x => `  • ${x.name}: ${fmt(x.amount)}`).join('\n')
+        : '  • Ninguno añadido';
+      const remaining = state.budget - grandTotal;
+
+      const text = [
+        `🌊 *PRESUPUESTO GALICIA — ${currentName}*`,
+        `  • Mínimos fijos (${state.isRoundTrip ? 'Ida y vuelta' : 'Solo ida'}): *${fmt(minTotal)}*`,
+        `  • Comida (${FOOD_LABELS[state.foodOption]}): *${fmt(foodTotal)}*`,
+        `  • Ocio y extras: *${fmt(extrasTotal)}*`,
+        extrasLines,
+        `💰 *TOTAL: ${fmt(grandTotal)}* (Límite: ${fmt(state.budget)} · ${remaining >= 0 ? 'Sobra ' + fmt(remaining) : 'Se pasa ' + fmt(Math.abs(remaining))})`
+      ].join('\n');
+
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('📋 Resumen copiado');
+      } catch {
+        showToast('No se pudo copiar automáticamente');
+      }
+    });
+
+    // Inicializar
+    syncControlsFromState();
+    fetchAllTravelers();
+  </script>
+</body>
+</html>
